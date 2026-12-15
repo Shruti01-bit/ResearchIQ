@@ -1,0 +1,10 @@
+
+fastapi
+uvicorn[standard]
+python-multipart
+python-dotenv
+groq
+pymupdf
+beautifulsoup4
+requests
+pydantic
