@@ -27,8 +27,13 @@ class VectorStore:
         self.index.add(embeddings)
         self.chunks.extend(chunks)
 
-    def search(self, query_embedding, top_k=3,
-               document_id=None, max_distance=1.2):
+    def search(
+        self,
+        query_embedding,
+        top_k=5,
+        document_id=None,
+        max_distance=1.5
+    ):
 
         if self.index.ntotal == 0:
             return []
@@ -41,28 +46,33 @@ class VectorStore:
             raise ValueError("Query embedding dimension does not match.")
 
         distances, indices = self.index.search(
-            query_embedding, self.index.ntotal
+            query_embedding,
+            self.index.ntotal
         )
 
         results = []
 
         for distance, idx in zip(distances[0], indices[0]):
+
             if idx == -1:
                 continue
 
             distance = float(distance)
 
-            if distance > max_distance:
-                continue
-
             chunk = self.chunks[idx]
 
+            # Apply document-specific filtering
             if document_id is not None:
                 if chunk.get("document_id") != document_id:
                     continue
 
+            # Restore distance filtering
+            if distance > max_distance:
+                continue
+
             result = chunk.copy()
             result["similarity_distance"] = distance
+
             results.append(result)
 
             if len(results) >= top_k:
