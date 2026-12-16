@@ -36,3 +36,6 @@ def split_text_into_chunks(text: str, chunk_size: int = 1000, overlap: int = 200
         start = end - overlap
 
     return chunks
+#Splits extracted PDF or website text into chunks of approximately 1,000 characters.
+#Keeps 200 characters overlapping between consecutive chunks.
+#Assigns a unique ID to each chunk.

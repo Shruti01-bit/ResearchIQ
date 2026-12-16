@@ -1,7 +1,8 @@
 
 from fastapi import FastAPI
-from app.routes import documents, websites
-from app.routes import questions
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.routes import documents, websites, questions
 
 app = FastAPI(
     title="ResearchIQ API",
@@ -9,14 +10,25 @@ app = FastAPI(
     version="1.0.0"
 )
 
-# PDF Upload API
+# CORS configuration
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173"
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# API routes
 app.include_router(
     documents.router,
     prefix="/api/documents",
     tags=["Documents"]
 )
 
-# Website Scraping API
 app.include_router(
     websites.router,
     prefix="/api/websites",
@@ -38,6 +50,4 @@ def home():
 
 @app.get("/health")
 def health_check():
-    return {
-        "status": "healthy"
-    }
+    return {"status": "healthy"}
