@@ -8,3 +8,7 @@ pymupdf
 beautifulsoup4
 requests
 pydantic
+sentence-transformers
+faiss-cpu
+numpy
+
