@@ -16,7 +16,6 @@ import {
   PanelLeftClose,
   Sparkles,
   ArrowUp,
-  Paperclip,
   Activity,
   Clock3,
   BookOpen,
@@ -65,6 +64,19 @@ function App() {
   const [answerSources, setAnswerSources] = useState([]);
   const [questionError, setQuestionError] = useState("");
 
+  // Persistent conversation history
+  const [conversations, setConversations] = useState(() => {
+    try {
+      return JSON.parse(
+        localStorage.getItem("researchiq_chats") || "[]"
+      );
+    } catch {
+      return [];
+    }
+  });
+
+  const [activeChatId, setActiveChatId] = useState(null);
+
   // Document library
   const [documents, setDocuments] = useState([]);
   const [totalDocuments, setTotalDocuments] = useState(0);
@@ -81,6 +93,18 @@ function App() {
     { name: "My Documents", icon: Files },
     { name: "Research Chat", icon: MessageSquare },
   ];
+
+  // Save conversations in browser storage
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "researchiq_chats",
+        JSON.stringify(conversations)
+      );
+    } catch (error) {
+      console.error("Unable to save chat history:", error);
+    }
+  }, [conversations]);
 
   // Load document library
   const loadDocuments = useCallback(async () => {
@@ -107,6 +131,32 @@ function App() {
   useEffect(() => {
     loadDocuments();
   }, [loadDocuments]);
+
+  // Start a new conversation
+  function handleNewChat() {
+    setActiveChatId(null);
+    setQuestion("");
+    setAnswer("");
+    setAnswerSources([]);
+    setQuestionError("");
+    setSelectedDocumentId("");
+    setActiveNav("Research Chat");
+  }
+
+  // Open an existing conversation
+  function handleOpenChat(chat) {
+    setActiveChatId(chat.id);
+    setActiveNav("Research Chat");
+    setQuestion("");
+    setQuestionError("");
+
+    const latestMessage =
+      chat.messages?.[chat.messages.length - 1];
+
+    setAnswer(latestMessage?.answer || "");
+    setAnswerSources(latestMessage?.sources || []);
+    setSelectedDocumentId(latestMessage?.documentId || "");
+  }
 
   // PDF upload
   async function handlePDFUpload(event) {
@@ -169,11 +219,14 @@ function App() {
     }
   }
 
-  // Ask AI using all documents or one selected document
+  // Ask AI and save conversation
   async function handleAskQuestion(event) {
     event.preventDefault();
 
     if (!question.trim() || asking) return;
+
+    const submittedQuestion = question.trim();
+    const documentId = selectedDocumentId || null;
 
     setAsking(true);
     setAnswer("");
@@ -182,21 +235,88 @@ function App() {
 
     try {
       const result = await askQuestion(
-        question.trim(),
-        selectedDocumentId || null
+        submittedQuestion,
+        documentId
       );
 
-      setAnswer(result.answer || "No answer was generated.");
+      const generatedAnswer =
+        result.answer || "No answer was generated.";
 
-      setAnswerSources(
-        Array.isArray(result.sources) ? result.sources : []
-      );
+      const sources = Array.isArray(result.sources)
+        ? result.sources
+        : [];
+
+      const chatId =
+        activeChatId ||
+        (crypto.randomUUID
+          ? crypto.randomUUID()
+          : `chat-${Date.now()}`);
+
+      const newMessage = {
+        question: submittedQuestion,
+        answer: generatedAnswer,
+        sources,
+        documentId,
+        timestamp: new Date().toISOString(),
+      };
+
+      setConversations((previous) => {
+        const existingChat = previous.find(
+          (chat) => chat.id === chatId
+        );
+
+        if (existingChat) {
+          return previous.map((chat) =>
+            chat.id === chatId
+              ? {
+                  ...chat,
+                  messages: [
+                    ...chat.messages,
+                    newMessage,
+                  ],
+                }
+              : chat
+          );
+        }
+
+        return [
+          {
+            id: chatId,
+            title: submittedQuestion.slice(0, 45),
+            createdAt: new Date().toISOString(),
+            messages: [newMessage],
+          },
+          ...previous,
+        ];
+      });
+
+      setActiveChatId(chatId);
+      setAnswer(generatedAnswer);
+      setAnswerSources(sources);
+      setQuestion("");
     } catch (error) {
       setQuestionError(
         error.message || "Unable to generate an answer."
       );
     } finally {
       setAsking(false);
+    }
+  }
+
+  // Delete a conversation
+  function handleDeleteChat(chatId) {
+    const confirmed = window.confirm(
+      "Delete this conversation permanently?"
+    );
+
+    if (!confirmed) return;
+
+    setConversations((previous) =>
+      previous.filter((chat) => chat.id !== chatId)
+    );
+
+    if (activeChatId === chatId) {
+      handleNewChat();
     }
   }
 
@@ -214,7 +334,6 @@ function App() {
     try {
       await deleteDocument(documentId);
 
-      // Reset selection if the selected document is deleted
       if (selectedDocumentId === documentId) {
         setSelectedDocumentId("");
       }
@@ -255,6 +374,10 @@ function App() {
     (doc) => doc.document_id === selectedDocumentId
   );
 
+  const activeConversation = conversations.find(
+    (chat) => chat.id === activeChatId
+  );
+
   return (
     <div className="app-container">
 
@@ -287,14 +410,7 @@ function App() {
 
         <button
           className="new-research-btn"
-          onClick={() => {
-            setQuestion("");
-            setAnswer("");
-            setAnswerSources([]);
-            setQuestionError("");
-            setSelectedDocumentId("");
-            setActiveNav("Research Chat");
-          }}
+          onClick={handleNewChat}
         >
           <Plus size={17} />
           New Research
@@ -319,6 +435,43 @@ function App() {
               </button>
             );
           })}
+        </div>
+
+        {/* Recent conversation history */}
+        <div className="chat-history-section">
+          <p className="section-label">RECENT RESEARCH</p>
+
+          {conversations.length === 0 ? (
+            <p className="no-chat-history">
+              No previous conversations
+            </p>
+          ) : (
+            conversations.map((chat) => (
+              <div
+                className={`history-row ${
+                  activeChatId === chat.id ? "active" : ""
+                }`}
+                key={chat.id}
+              >
+                <button
+                  className="nav-item history-item"
+                  onClick={() => handleOpenChat(chat)}
+                  title={chat.title}
+                >
+                  <MessageSquare size={16} />
+                  <span>{chat.title}</span>
+                </button>
+
+                <button
+                  className="delete-chat-btn"
+                  onClick={() => handleDeleteChat(chat.id)}
+                  title="Delete conversation"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))
+          )}
         </div>
 
         <div className="sidebar-bottom">
@@ -840,6 +993,25 @@ function App() {
                   </span>
                 </div>
 
+                {/* Active conversation */}
+                {activeConversation && (
+                  <div className="active-chat-header">
+                    <div>
+                      <MessageSquare size={17} />
+                      <strong>{activeConversation.title}</strong>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="new-chat-inline-btn"
+                      onClick={handleNewChat}
+                    >
+                      <Plus size={15} />
+                      New Chat
+                    </button>
+                  </div>
+                )}
+
                 <form
                   className="research-input"
                   onSubmit={handleAskQuestion}
@@ -932,75 +1104,103 @@ function App() {
                   </div>
                 )}
 
-                {answer && (
-                  <div className="answer-card">
-
-                    <div className="answer-heading">
-                      <BrainCircuit size={21} />
-                      <strong>ResearchIQ Answer</strong>
-                    </div>
-
-                    <div className="answer-content">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                      >
-                        {answer}
-                      </ReactMarkdown>
-                    </div>
-
-                    {answerSources.length > 0 && (
-                      <div className="answer-sources">
-                        <h4>
-                          <BookOpen size={16} />
-                          Retrieved Sources ({answerSources.length})
-                        </h4>
-
-                        {answerSources.map((source, index) => {
-                          const sourceName =
-                            source.filename ||
-                            source.url ||
-                            `Source ${index + 1}`;
-
-                          const sourceUrl =
-                            typeof source.url === "string" &&
-                            source.url.startsWith("http")
-                              ? source.url
-                              : null;
-
-                          return (
-                            <div
-                              className="source-item"
-                              key={`${source.document_id || "source"}-${source.chunk_id ?? index}-${index}`}
-                            >
-                              <div className="source-number">
-                                {source.source_number || index + 1}
-                              </div>
-
-                              <div className="source-details">
-                                <strong>{sourceName}</strong>
-                                <small>
-                                  {source.source || "Document"}
-                                  {source.chunk_id != null &&
-                                    ` · Chunk ${source.chunk_id}`}
-                                </small>
-                              </div>
-
-                              {sourceUrl && (
-                                <a
-                                  href={sourceUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  <ExternalLink size={16} />
-                                </a>
-                              )}
-                            </div>
-                          );
-                        })}
+                {/* Conversation messages */}
+                {activeConversation?.messages?.map(
+                  (message, index) => (
+                    <div
+                      className="conversation-message"
+                      key={`${activeChatId}-${index}`}
+                    >
+                      <div className="user-question">
+                        <strong>You</strong>
+                        <p>{message.question}</p>
                       </div>
-                    )}
 
-                  </div>
+                      <div className="answer-card">
+
+                        <div className="answer-heading">
+                          <BrainCircuit size={21} />
+                          <strong>ResearchIQ Answer</strong>
+                        </div>
+
+                        <div className="answer-content">
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                          >
+                            {message.answer}
+                          </ReactMarkdown>
+                        </div>
+
+                        {message.sources?.length > 0 && (
+                          <div className="answer-sources">
+                            <h4>
+                              <BookOpen size={16} />
+                              Retrieved Sources ({message.sources.length})
+                            </h4>
+
+                            {message.sources.map(
+                              (source, sourceIndex) => {
+                                const sourceName =
+                                  source.filename ||
+                                  source.url ||
+                                  `Source ${sourceIndex + 1}`;
+
+                                const sourceUrl =
+                                  typeof source.url === "string" &&
+                                  source.url.startsWith("http")
+                                    ? source.url
+                                    : null;
+
+                                return (
+                                  <div
+                                    className="source-item"
+                                    key={`${message.timestamp}-${sourceIndex}`}
+                                  >
+                                    <div className="source-number">
+                                      {source.source_number ||
+                                        sourceIndex + 1}
+                                    </div>
+
+                                    <div className="source-details">
+                                      <strong>{sourceName}</strong>
+
+                                      <small>
+                                        {source.source || "Document"}
+                                        {source.chunk_id != null &&
+                                          ` · Chunk ${source.chunk_id}`}
+                                      </small>
+
+                                      {source.content && (
+                                        <details className="source-content-details">
+                                          <summary>
+                                            View source content
+                                          </summary>
+
+                                          <p>{source.content}</p>
+                                        </details>
+                                      )}
+                                    </div>
+
+                                    {sourceUrl && (
+                                      <a
+                                        href={sourceUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        title="Open original website"
+                                      >
+                                        <ExternalLink size={16} />
+                                      </a>
+                                    )}
+                                  </div>
+                                );
+                              }
+                            )}
+                          </div>
+                        )}
+
+                      </div>
+                    </div>
+                  )
                 )}
 
               </section>
@@ -1045,8 +1245,14 @@ function App() {
                       <MessageSquare size={19} />
                     </div>
                     <span>Research queries</span>
-                    <h3>—</h3>
-                    <small>Activity tracking pending</small>
+                    <h3>
+                      {conversations.reduce(
+                        (total, chat) =>
+                          total + (chat.messages?.length || 0),
+                        0
+                      )}
+                    </h3>
+                    <small>Saved research queries</small>
                   </div>
 
                   <div className="stat-card">
