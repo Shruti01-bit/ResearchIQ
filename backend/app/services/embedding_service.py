@@ -1,16 +1,20 @@
 
-from sentence_transformers import SentenceTransformer
+import numpy as np
+from fastembed import TextEmbedding
 
-# Load the embedding model
-model = SentenceTransformer("all-MiniLM-L6-v2")
+# Load a lightweight embedding model
+model = TextEmbedding(
+    model_name="sentence-transformers/all-MiniLM-L6-v2",
+    threads=1
+)
 
 
 def generate_embeddings(chunks):
     texts = [chunk["text"] for chunk in chunks]
 
-    embeddings = model.encode(
-        texts,
-        convert_to_numpy=True
-    )
+    if not texts:
+        return np.empty((0, 384), dtype="float32")
 
-    return embeddings
+    embeddings = list(model.embed(texts, batch_size=8))
+
+    return np.asarray(embeddings, dtype="float32")
