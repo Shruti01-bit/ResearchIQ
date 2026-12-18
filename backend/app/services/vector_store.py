@@ -32,7 +32,7 @@ class VectorStore:
         query_embedding,
         top_k=5,
         document_id=None,
-        max_distance=1.5
+        max_distance=4.0
     ):
 
         if self.index.ntotal == 0:
