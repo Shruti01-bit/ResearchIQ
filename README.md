@@ -14,9 +14,9 @@ Under the hood, it's a Retrieval-Augmented Generation (RAG) app, and building it
 
 ## Try it out
 
-- 🌐 **App:** `<your-vercel-url>`
-- ⚙️ **API:** https://researchiq-8pmu.onrender.com
-- 📖 **API docs:** https://researchiq-8pmu.onrender.com/docs
+-  **App:** `<your-vercel-url>`
+- **API:** https://researchiq-8pmu.onrender.com
+-  **API docs:** https://researchiq-8pmu.onrender.com/docs
 
 The backend is on Render's free tier, so the first request after a quiet period can take a little while to wake up.
 
@@ -161,16 +161,8 @@ I'd rather be upfront about where the project stands:
 - Website scraping is basic and has no SSRF protection.
 - Chat history only lives in your browser.
 
-## What's next
 
-- [ ] Sign up, sign in and sign out with JWT auth
-- [ ] Per-user documents and isolation
-- [ ] Persistent storage and PostgreSQL for metadata
-- [ ] A working Settings page (appearance, profile, answer style)
-- [ ] Better retrieval tuning and citation checks
-- [ ] SSRF protection and cleaner website extraction
-- [ ] Automated tests with pytest and Playwright
 
 ## About me
 
-Built by **Your Name**. Feel free to reach out on [GitHub](https://github.com/your-username) or [LinkedIn](https://linkedin.com/in/your-profile).
+Built by Shruti Srivastava. Feel free to reach out on [GitHub](https://github.com/Shruti01-bit) or [LinkedIn](www.linkedin.com/in/shruti-srivastva).
