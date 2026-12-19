@@ -3,7 +3,7 @@
 **Your personal AI research assistant.** Upload a PDF or drop in a website link, then just ask questions about it, no more scrolling through 100 pages to find one answer.
 
 <p align="center">
-  <img src="docs/dashboard.png" alt="ResearchIQ dashboard" width="100%">
+  <img src="dashboard.png" alt="ResearchIQ dashboard" width="100%">
 </p>
 
 ## Why I built this
